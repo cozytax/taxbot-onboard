@@ -7,7 +7,9 @@
  * 라우트 (모두 POST, body.key === STAFF_KEY 필요)
  *   /config         사무실 정보 + OCR 엔진 정보 반환
  *   /ocr-normalize  브라우저가 받은 OCR 원문 JSON → 정규화·교차검증
- *   /send           첨부파일 + 요약 → Resend 메일
+ *   /send           첨부파일 + 요약 → Resend 메일 (+ 노션 '신규 및 이관 거래처'에 행 추가)
+ *                   client.kind === "agency" 면 신고대리 수임: 홈택스 신청서만 첨부, 노션 종류 = 신고대리,
+ *                   수수료는 노션 '기장료(VAT포함)' 칸에 적는다(업무 허브가 신고대리 리스트의 '수수료'로 옮긴다).
  *
  * 환경변수
  *   STAFF_KEY            직원 접근 키 (페이지 ?k= 값)
@@ -147,21 +149,26 @@ async function send(p, env) {
   const files = Array.isArray(p.files) ? p.files : [];
   if (!files.length) throw new Error("첨부파일 없음");
   const attachments = files.map((f) => ({ filename: f.filename, content: f.content }));
+  const agency = c.kind === "agency";
+  const fee = Number(digits(c.amount)) || 0;
 
   const row = (k, v) => `<tr><td style="color:#666;padding:4px 12px 4px 0;white-space:nowrap">${k}</td><td>${esc(v)}</td></tr>`;
   const html = `
-    <h2>신규 수임 — ${esc(c.bizName)}</h2>
+    <h2>${agency ? "신고대리 수임" : "신규 수임"} — ${esc(c.bizName)}</h2>
     <table>
       ${row("구분", c.bizType === "02" ? "법인" : "개인")}${row("과세유형", c.regType)}
       ${row("사업자번호", c.bizNo)}${row("상호", c.bizName)}${row("대표자", c.repName)}${row("주민번호", c.rrn)}
       ${row("개업일", c.openDate)}${row("사업장", c.bizAddress)}${row("업태/종목", `${c.category || ""} / ${c.item || ""}`)}${row("자택주소", c.homeAddress)}
       ${row("휴대폰", c.phone)}${row("실무자", [c.staffName, c.staffPhone].filter(Boolean).join(" "))}${row("이메일", c.email)}${row("홈택스 ID", c.hometaxId)}${row("홈택스 PW", c.hometaxPw)}
-      ${row("계좌", `${c.bankName || ""}(${c.bankCode || ""}) ${c.accountNumber || ""} / ${c.accountHolder || ""}`)}
-      ${row("월 기장료", Number(digits(c.amount)).toLocaleString() + "원")}${row("이체 시작월", c.start)}
-      ${row("종전 세무대리인", c.prevAgent === "Y" ? `${c.prevAgentName || ""} ${c.prevAgentPhone || ""}` : "없음")}${row("소개자/유입", c.referrer)}${row("특이사항", c.note)}
+      ${agency
+        ? row("수임 종류", "신고대리 (기장 아님)") + row("신고대리 수수료", fee ? fee.toLocaleString() + "원 (VAT 포함)" : "미정")
+        : row("계좌", `${c.bankName || ""}(${c.bankCode || ""}) ${c.accountNumber || ""} / ${c.accountHolder || ""}`) +
+          row("월 기장료", fee.toLocaleString() + "원") + row("이체 시작월", c.start) +
+          row("종전 세무대리인", c.prevAgent === "Y" ? `${c.prevAgentName || ""} ${c.prevAgentPhone || ""}` : "없음")}
+      ${row("소개자/유입", c.referrer)}${row("특이사항", c.note)}
     </table>
     <p>첨부: ${files.map((f) => esc(f.filename)).join(", ")}</p>
-    <h3>선물 요청 카톡 (복붙용)</h3>
+    ${agency ? `<p>노션 '신규 및 이관 거래처'에 종류 = 신고대리로 들어갑니다. 업무 허브 → 수임에서 [신고대리로 넘기기]를 누르면 신고대리 리스트에 올라갑니다.</p>` : `<h3>선물 요청 카톡 (복붙용)</h3>
     <pre style="background:#f6f6f6;border:1px solid #e5e5e5;border-radius:6px;padding:12px 14px;font-family:inherit;font-size:14px;line-height:1.6;white-space:pre-wrap">안녕하세요. 저희가 업체를 새로 수임하게 돼서
 선물 부탁드리려고 합니다
 
@@ -169,7 +176,7 @@ async function send(p, env) {
 전화번호 : ${esc(c.phone)}
 주소 : ${esc(c.bizAddress)}
 
-입니다. 잘 부탁드리겠습니다. 늘 감사합니다^^</pre>
+입니다. 잘 부탁드리겠습니다. 늘 감사합니다^^</pre>`}
     <p style="color:#999;font-size:12px">${esc(p.stamp || "")} · 수임 등록 페이지에서 자동 생성</p>`;
 
   const r = await fetch("https://api.resend.com/emails", {
@@ -178,7 +185,7 @@ async function send(p, env) {
     body: JSON.stringify({
       from: env.MAIL_FROM,
       to: String(env.MAIL_TO || "").split(",").map((x) => x.trim()).filter(Boolean),
-      subject: `[신규수임] ${c.bizName} (${c.bizNo || ""})`,
+      subject: `[${agency ? "신고대리수임" : "신규수임"}] ${c.bizName}${c.bizNo ? ` (${c.bizNo})` : ""}`,
       html, attachments,
     }),
   });
@@ -204,10 +211,12 @@ async function notionCreate(c, env) {
   const region = (() => { const a = String(c.bizAddress || ""); if (/^서울/.test(a)) return "서울"; if (/^경기/.test(a)) return "경기"; if (/^인천/.test(a)) return "인천"; if (/여수/.test(a)) return "여수"; return null; })();
   const sectors = ["의룡업", "외료업", "제조업", "음식점업", "서비스업", "정보통신업", "카페", "소매", "생화", "도매및소매업", "교육서비스업", "도매및 소매업 건설업", "무역업"];
   const sector = sectors.find((x) => String(c.category || "").includes(x) || String(c.item || "").includes(x)) || null;
+  const agency = c.kind === "agency";
   const props = {
     "거래처명": { title: [{ text: { content: c.bizName } }] },
-    "구분": { multi_select: [{ name: c.bizType === "02" ? "법인사업자" : "개인사업자" }] },
-    "종류": { multi_select: [{ name: c.prevAgent === "Y" ? "이관" : "신규" }] },
+    // 사업자번호 없이 들어온 신고대리(사업자 없는 종합소득세 등)는 '비사업자'
+    "구분": { multi_select: [{ name: agency && !digits(c.bizNo) ? "비사업자" : c.bizType === "02" ? "법인사업자" : "개인사업자" }] },
+    "종류": { multi_select: [{ name: agency ? "신고대리" : c.prevAgent === "Y" ? "이관" : "신규" }] },
     "상태": { status: { name: "진행 중" } },
     "사업자번호": txt(c.bizNo),
     "대표자": txt(c.repName),
@@ -218,14 +227,15 @@ async function notionCreate(c, env) {
     "홈택스ID": txt(c.hometaxId),
     "홈택스PW": txt(c.hometaxPw),
     "계좌번호": txt(c.accountNumber),
+    // 신고대리는 이 칸에 수수료를 적는다(업무 허브가 신고대리 리스트의 '수수료(VAT 포함)'로 옮긴다).
     "기장료(VAT포함)": { number: Number(digits(c.amount)) || null },
-    "이체 희망일": { select: { name: `${env.DEPOSIT_DATE || "20"}일` } },
-    "CMS": { checkbox: true },
-    "특이사항": txt([c.staffName || c.staffPhone ? `실무자 ${[c.staffName, c.staffPhone].filter(Boolean).join(" ")}` : "", c.note, `업태/종목: ${c.category || ""} / ${c.item || ""}`, c.regType, c.start ? `이체 시작 ${c.start}` : ""].filter(Boolean).join(" · ")),
+    "특이사항": txt([agency ? "신고대리 수임" : "", c.staffName || c.staffPhone ? `실무자 ${[c.staffName, c.staffPhone].filter(Boolean).join(" ")}` : "", c.note, `업태/종목: ${c.category || ""} / ${c.item || ""}`, c.regType, c.start ? `이체 시작 ${c.start}` : ""].filter(Boolean).join(" · ")),
     "종전 세무대리인": txt(c.prevAgent === "Y" ? c.prevAgentName : ""),
     "종전 세무대리인 연락처": txt(c.prevAgent === "Y" ? c.prevAgentPhone : ""),
     "소개자": txt(c.referrer),
   };
+  // CMS 자동이체는 기장 수임에만
+  if (!agency) { props["이체 희망일"] = { select: { name: `${env.DEPOSIT_DATE || "20"}일` } }; props["CMS"] = { checkbox: true }; }
   if (c.email && /@/.test(c.email)) props["이메일"] = { email: c.email };
   if (bankOpt) props["은행"] = { select: { name: bankOpt } };
   if (region) props["지역"] = { select: { name: region } };

@@ -47,12 +47,21 @@
   .doc a { display:block; padding:7px 4px; color:var(--acc); text-decoration:none; }
   #render { position:absolute; left:-20000px; top:0; }
   .done { text-align:center; padding:30px 0; }
+  .kind { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
+  .kind label { margin:0; cursor:pointer; }
+  .kind input { position:absolute; opacity:0; pointer-events:none; width:auto; }
+  .kind span { display:block; border:1.5px solid var(--line); border-radius:10px; padding:11px 12px; background:#fff; color:var(--ink); font-size:15px; font-weight:600; }
+  .kind small { display:block; font-size:12px; font-weight:400; color:var(--sub); margin-top:2px; }
+  .kind input:checked + span { border-color:var(--ink); background:#f3f3f3; }
+  .kind input:focus-visible + span { outline:2px solid var(--acc); outline-offset:2px; }
+  .kindbar { font-size:13px; color:var(--sub); margin:-4px 0 12px; }
+  .kindbar b { color:var(--ink); }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>수임 등록 <span style="font-size:13px;color:var(--sub);font-weight:400">내부용</span></h1>
-  <p class="lead">고객이 보낸 사진 3장을 올리면 자동으로 채워짐. 확인·보완 후 서류 7종 생성 → 메일 발송.</p>
+  <p class="lead" id="lead">고객이 보낸 사진 3장을 올리면 자동으로 채워짐. 확인·보완 후 서류 7종 생성 → 메일 발송.</p>
 
   <div id="invalid" class="card" style="display:none">
     <h2>접근 키 필요</h2>
@@ -62,6 +71,10 @@
 
   <!-- STEP 1 : 업로드 -->
   <div class="step on" id="s1">
+    <div class="kind" role="radiogroup" aria-label="수임 종류">
+      <label><input type="radio" name="kindPick" value="book" checked><span>기장 수임<small>서류 7종 · CMS 자동이체</small></span></label>
+      <label><input type="radio" name="kindPick" value="agency"><span>신고대리 수임<small>홈택스 신청서만 · 기장료 없음</small></span></label>
+    </div>
     <div class="card">
       <h2>1. 서류 사진 업로드</h2>
       <p class="hint">사진은 인식 후 즉시 폐기되며 서버에 저장되지 않음.</p>
@@ -69,8 +82,10 @@
       <div class="upload" id="u-biz"><input type="file" accept="image/*" data-k="biz"><span>클릭하여 선택</span></div>
       <label style="display:flex;justify-content:space-between;align-items:center;">대표자 신분증 (주민등록증 / 운전면허증)<span style="font-size:12px;color:var(--sub);font-weight:400;"><input type="checkbox" class="skip" data-k="id" style="width:auto;vertical-align:-2px;margin-right:4px;">못 받음 (직접 입력)</span></label>
       <div class="upload" id="u-id"><input type="file" accept="image/*" data-k="id"><span>클릭하여 선택</span></div>
+      <div id="bankUp">
       <label style="display:flex;justify-content:space-between;align-items:center;">통장사본 (계좌확인서)<span style="font-size:12px;color:var(--sub);font-weight:400;"><input type="checkbox" class="skip" data-k="bank" style="width:auto;vertical-align:-2px;margin-right:4px;">못 받음 (직접 입력)</span></label>
       <div class="upload" id="u-bank"><input type="file" accept="image/*" data-k="bank"><span>클릭하여 선택</span></div>
+      </div>
       <button class="primary" id="btnOcr" disabled>인식하기</button>
       <div class="hint" style="margin-top:6px;">체크한 서류는 인식에서 빼고 2단계에서 직접 입력.</div>
       <div class="err" id="err1"></div>
@@ -81,6 +96,8 @@
   <!-- STEP 2 : 확인 -->
   <div class="step" id="s2">
     <form id="f" autocomplete="off">
+      <input type="hidden" name="kind" value="book">
+      <p class="kindbar">수임 종류: <b id="kindName">기장 수임</b> <button type="button" class="link" id="kindBack" style="margin:0 0 0 6px;">바꾸기</button></p>
       <div class="card">
         <h2>2. 자동 인식 결과 확인</h2>
         <p class="hint">파란 줄 항목은 자동 인식 값. 틀린 부분 수정.</p>
@@ -88,10 +105,10 @@
         <label>구분</label>
         <select name="bizType"><option value="01">개인사업자</option><option value="02">법인</option></select>
         <div class="row">
-          <div><label>사업자등록번호</label><input name="bizNo" class="auto" inputmode="numeric" placeholder="000-00-00000" required></div>
+          <div><label id="bizNoLabel">사업자등록번호</label><input name="bizNo" class="auto" inputmode="numeric" placeholder="000-00-00000" required></div>
           <div><label>과세유형</label><input name="regType" class="auto" placeholder="간이/일반/법인"></div>
         </div>
-        <label>상호</label><input name="bizName" class="auto" required>
+        <label id="bizNameLabel">상호</label><input name="bizName" class="auto" required>
         <div class="row">
           <div><label>대표자명</label><input name="repName" class="auto" required></div>
           <div><label>개업일</label><input name="openDate" class="auto" placeholder="YYYY-MM-DD"></div>
@@ -109,7 +126,7 @@
         <label>대표자 자택 주소</label><input name="homeAddress" class="auto">
       </div>
 
-      <div class="card">
+      <div class="card" id="bankCard">
         <h2>자동이체 계좌</h2>
         <div class="row">
           <div><label>은행</label><input name="bankName" class="auto" required></div>
@@ -122,8 +139,8 @@
       <div class="card">
         <h2>3. 사무실 입력 <span style="font-size:12px;color:var(--sub);font-weight:400;">(필수는 아니지만 최대한 많이 입력)</span></h2>
         <div class="row">
-          <div><label>월 기장료 (원)</label><input name="amount" inputmode="numeric" placeholder="110000" required></div>
-          <div><label>이체 시작월 (YYYYMM)</label><input name="start" inputmode="numeric" placeholder="202611" required></div>
+          <div><label id="amountLabel">월 기장료 (원)</label><input name="amount" inputmode="numeric" placeholder="110000" required></div>
+          <div id="startBox"><label>이체 시작월 (YYYYMM)</label><input name="start" inputmode="numeric" placeholder="202611" required></div>
         </div>
         <div class="hint" id="depositHint">이체일은 매월 20일 고정.</div>
         <label>고객(대표) 휴대폰 번호</label><input name="phone" type="tel" inputmode="numeric" placeholder="010-0000-0000" required>
@@ -137,6 +154,7 @@
           <div><label>홈택스 비밀번호</label><input name="hometaxPw"></div>
         </div>
         <div class="hint">홈택스 정보는 서류에 안 들어가고 결과 메일·노션에만 적힘.</div>
+        <div id="prevWrap">
         <label>종전 세무대리인</label>
         <div style="display:flex;gap:18px;font-size:15px;">
           <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:15px;"><input type="radio" name="prevAgent" value="N" checked style="width:auto;"> 없음</label>
@@ -147,6 +165,7 @@
             <div><label>종전 세무대리인 사무실명</label><input name="prevAgentName" placeholder="○○세무회계"></div>
             <div><label>종전 세무대리인 연락처</label><input name="prevAgentPhone" type="tel" inputmode="numeric" placeholder="02-000-0000"></div>
           </div>
+        </div>
         </div>
         <label>소개자 / 유입 경로</label><input name="referrer" placeholder="예: BNI 홍길동 소개, 찾아줘세무사">
         <label>특이사항</label><input name="note" placeholder="메모">
@@ -214,6 +233,38 @@ async function loadConfig() {
   return CFG;
 }
 
+/* ---------- 수임 종류: 기장 / 신고대리 ----------
+ * 신고대리는 기장료 · CMS · 4대보험 위임장 · 기장계약서가 없다 → 홈택스 세무대리정보 이용 신청서만 만든다.
+ * 통장사본 · 이체 시작월 · 종전 세무대리인은 묻지 않고, 사업자등록번호는 없어도 된다(사업자 없는 종합소득세).
+ * 노션 '신규 및 이관 거래처'에는 종류 = 신고대리로 적히고, 업무 허브 수임 화면에서 [신고대리로 넘기기]가 된다.
+ */
+let KIND = "book";
+const isAgency = () => KIND === "agency";
+function applyKind(k) {
+  KIND = k === "agency" ? "agency" : "book";
+  const a = isAgency(), form = document.getElementById("f"), el = form.elements, show = (id, on) => { document.getElementById(id).style.display = on ? "" : "none"; };
+  el.kind.value = KIND;
+  document.querySelectorAll('input[name="kindPick"]').forEach(r => { r.checked = r.value === KIND; });
+  document.getElementById("kindName").textContent = a ? "신고대리 수임" : "기장 수임";
+  document.getElementById("lead").textContent = a
+    ? "신고만 맡는 곳. 사진을 올리면 자동으로 채워짐. 확인 후 홈택스 세무대리정보 이용 신청서 생성 → 메일 발송."
+    : "고객이 보낸 사진 3장을 올리면 자동으로 채워짐. 확인·보완 후 서류 7종 생성 → 메일 발송.";
+  // 통장사본: 신고대리는 받지 않는다(인식에서도 뺀다)
+  show("bankUp", !a);
+  SKIP.bank = a ? true : !!document.querySelector('input.skip[data-k="bank"]').checked;
+  show("bankCard", !a); show("startBox", !a); show("prevWrap", !a); show("depositHint", !a);
+  document.getElementById("startBox").parentElement.style.gridTemplateColumns = a ? "1fr" : "";
+  ["bankName", "accountHolder", "accountNumber", "start", "amount", "bizNo"].forEach(n => { el[n].required = !a; });
+  document.getElementById("amountLabel").textContent = a ? "신고대리 수수료 (원, VAT 포함 · 모르면 비움)" : "월 기장료 (원)";
+  document.getElementById("bizNoLabel").textContent = a ? "사업자등록번호 (없으면 비움)" : "사업자등록번호";
+  document.getElementById("bizNameLabel").textContent = a ? "상호 (사업자가 없으면 이름)" : "상호";
+  document.getElementById("btnGen").textContent = genLabel();
+  refreshOcrBtn();
+}
+const genLabel = () => (isAgency() ? "홈택스 신청서 생성" : "서류 7종 생성");
+document.querySelectorAll('input[name="kindPick"]').forEach(r => r.addEventListener("change", () => applyKind(r.value)));
+document.getElementById("kindBack").addEventListener("click", () => go(1));
+
 /* ---------- 1. 업로드 + OCR ---------- */
 const images = {};
 document.querySelectorAll(".upload input").forEach(inp => {
@@ -266,7 +317,7 @@ document.getElementById("btnOcr").addEventListener("click", async () => {
     if (!keys.length) { fill({}, ["서류 없이 직접 입력 중."]); go(2); return; }
     const raw = await runOcr(cfg.ocr, images, keys);
     const j = await post("/ocr-normalize", { raw });
-    const skipped = ["biz","id","bank"].filter(k => !keys.includes(k)).map(k => ({ biz:"사업자등록증", id:"신분증", bank:"통장사본" }[k]));
+    const skipped = ["biz","id","bank"].filter(k => !keys.includes(k) && !(isAgency() && k === "bank")).map(k => ({ biz:"사업자등록증", id:"신분증", bank:"통장사본" }[k]));
     if (skipped.length) j.warnings.push(`직접 입력 필요: ${skipped.join(", ")}`);
     fill(j.fields, j.warnings); go(2);
   } catch (e) { err.textContent = "인식 실패: " + e.message; }
@@ -319,15 +370,18 @@ document.getElementById("f").addEventListener("submit", async (ev) => {
   const c = Object.fromEntries(new FormData(ev.target).entries());
   for (const k of Object.keys(c)) c[k] = String(c[k]).trim();
   const digits = s => String(s || "").replace(/\D/g, "");
+  const agency = c.kind === "agency";
   if (digits(c.rrn).length !== 13) { err.textContent = "주민등록번호 13자리를 확인해 주세요."; return; }
-  if (digits(c.bizNo).length !== 10) { err.textContent = "사업자등록번호 10자리를 확인해 주세요."; return; }
-  if (!/^\d{6}$/.test(digits(c.start))) { err.textContent = "이체 시작월은 YYYYMM 형식 (예: 202611)"; return; }
+  // 신고대리는 사업자가 없을 수 있다 → 비워 둘 수 있고, 적었으면 10자리여야 한다.
+  if (!(agency && !digits(c.bizNo)) && digits(c.bizNo).length !== 10) { err.textContent = "사업자등록번호 10자리를 확인해 주세요."; return; }
+  if (!agency && !/^\d{6}$/.test(digits(c.start))) { err.textContent = "이체 시작월은 YYYYMM 형식 (예: 202611)"; return; }
   c.rrn = digits(c.rrn).replace(/(\d{6})(\d{7})/, "$1-$2");
   c.bizNo = digits(c.bizNo).replace(/(\d{3})(\d{2})(\d{5})/, "$1-$2-$3");
-  c.start = digits(c.start); c.amount = digits(c.amount);
+  c.start = agency ? "" : digits(c.start); c.amount = digits(c.amount);
   const ph = digits(c.phone); c.phone = ph.length >= 10 ? `${ph.slice(0,3)}-${ph.slice(3,-4)}-${ph.slice(-4)}` : c.phone;
+  if (agency) { c.prevAgent = "N"; c.prevAgentName = ""; c.prevAgentPhone = ""; }
   if (!c.bankCode) c.bankCode = guessBankCode(c.bankName);
-  if (!c.bankCode) { err.textContent = "은행코드를 알 수 없음 — 은행명을 확인 (예: 카카오, 국민, 신한)"; return; }
+  if (!agency && !c.bankCode) { err.textContent = "은행코드를 알 수 없음 — 은행명을 확인 (예: 카카오, 국민, 신한)"; return; }
   CLIENT = c;
   btn.disabled = true; btn.innerHTML = '<span class="spin"></span>서류 만드는 중'; err.textContent = "";
   try {
@@ -335,7 +389,7 @@ document.getElementById("f").addEventListener("submit", async (ev) => {
     FILES = await buildDocs(cfg.office, c);
     showDocs(); go(3);
   } catch (e) { err.textContent = "생성 실패: " + e.message; }
-  finally { btn.disabled = false; btn.textContent = "서류 7종 생성"; }
+  finally { btn.disabled = false; btn.textContent = genLabel(); }
 });
 document.getElementById("btnBack").addEventListener("click", () => go(2));
 document.querySelectorAll('input[name="prevAgent"]').forEach(r => r.addEventListener("change", () => {
@@ -351,7 +405,11 @@ async function buildDocs(office, c) {
   const R = document.getElementById("render");
   if (!document.getElementById("formcss")) { const st = document.createElement("style"); st.id = "formcss"; st.textContent = FORMS.CSS; document.head.appendChild(st); }
   await document.fonts.ready;
-  const docs = [
+  // 신고대리 수임은 홈택스 세무대리정보 이용 신청서만 만든다(기장료 · CMS · 4대보험 · 기장계약서 없음).
+  const agency = c.kind === "agency";
+  const docs = agency ? [
+    { key:"hometax", title:"홈택스 세무대리정보 이용신청서", type:"pdf", html: FORMS.hometax(d), name:`${c.bizName}_홈택스세무대리정보이용신청서.pdf` },
+  ] : [
     { key:"cms", title:"CMS 자동이체 신청서", type:"jpg", html: FORMS.cms(d), name:`${c.bizName}_자동이체신청서.jpg` },
     { key:"hometax", title:"홈택스 세무대리정보 이용신청서", type:"pdf", html: FORMS.hometax(d), name:`${c.bizName}_홈택스세무대리정보이용신청서.pdf` },
     { key:"nhis", title:"건강보험 EDI 위임장", type:"pdf", html: FORMS.nhis(d), name:`${c.bizName}_건강보험EDI위임장.pdf` },
@@ -384,6 +442,7 @@ async function buildDocs(office, c) {
     const h = out.find(x => x.key === "hometax");
     h.dataUrl = "data:application/pdf;base64," + b64; h.content = b64;
   } catch (e) { console.warn("홈택스 PDF 원본서식 작성 실패, 이미지 PDF 사용:", e); }
+  if (agency) return out; // 더빌(CMS) 엑셀은 기장 수임에만
   // 더빌 MEM 엑셀: 템플릿 .xls 읽어서 2행(키) 순서대로 4행에 값 추가
   const tpl = await fetch("assets/dbill_template.xls").then(r => { if (!r.ok) throw new Error("더빌 템플릿을 불러올 수 없음"); return r.arrayBuffer(); });
   const wb = XLSX.read(tpl, { type: "array" });
@@ -447,11 +506,15 @@ document.getElementById("btnSend").addEventListener("click", async () => {
   try {
     const r = await post("/send", { client: CLIENT, files: FILES.map(f => ({ filename: f.name, content: f.content })), stamp: new Date().toLocaleString("ko-KR") });
     const msg = document.getElementById("doneMsg");
-    if (r.notion && r.notion.startsWith("http")) msg.innerHTML = `결과 메일에 서류 7종이 첨부됐고, 노션 '신규 및 이관 거래처'에 추가됐습니다. <a href="${r.notion}" target="_blank">노션에서 열기</a>`;
+    const what = CLIENT.kind === "agency" ? "홈택스 세무대리정보 이용 신청서가" : "서류 7종이";
+    msg.textContent = `결과 메일에 ${what} 첨부됐습니다.`;
+    if (r.notion && r.notion.startsWith("http")) msg.innerHTML = `결과 메일에 ${what} 첨부됐고, 노션 '신규 및 이관 거래처'에 ${CLIENT.kind === "agency" ? "종류 = 신고대리로 " : ""}추가됐습니다. <a href="${r.notion}" target="_blank">노션에서 열기</a>` + (CLIENT.kind === "agency" ? "<br>업무 허브 → 수임에서 [신고대리로 넘기기]를 누르면 신고대리 리스트에 올라갑니다." : "");
     else if (r.notion && r.notion !== "skipped") msg.textContent = "메일은 발송됐지만 노션 추가 " + r.notion;
     go(4);
   } catch (e) { err.textContent = "발송 실패: " + e.message + "\n파일은 위에서 직접 다운로드할 수 있음."; btn.disabled = false; btn.innerHTML = "메일 보내기"; }
 });
+
+applyKind("book");
 </script>
 </body>
 </html>
