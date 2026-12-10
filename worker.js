@@ -5,11 +5,12 @@
  * 이 Worker 는 (1) 직원키 확인 후 설정 전달 (2) OCR 결과 검증 (3) 결과 메일 발송만 담당.
  *
  * 라우트 (모두 POST, body.key === STAFF_KEY 필요)
- *   /config         사무실 정보 + OCR 엔진 정보 반환
+ *   /config         사무실 정보 + OCR 엔진 정보 + 유입 경로 선택지(sources) 반환
  *   /ocr-normalize  브라우저가 받은 OCR 원문 JSON → 정규화·교차검증
  *   /send           첨부파일 + 요약 → Resend 메일 (+ 노션 '신규 및 이관 거래처'에 행 추가)
  *                   client.kind === "agency" 면 신고대리 수임: 홈택스 신청서만 첨부, 노션 종류 = 신고대리,
  *                   수수료는 노션 '기장료(VAT포함)' 칸에 적는다(업무 허브가 신고대리 리스트의 '수수료'로 옮긴다).
+ *                   client.source(유입 경로, SOURCES 중 하나)는 노션 '유입' 칸에, client.referrer 는 '소개자' 칸에 적는다.
  *
  * 환경변수
  *   STAFF_KEY            직원 접근 키 (페이지 ?k= 값)
@@ -21,6 +22,11 @@
  *   OFFICE_JSON          사무실 정보 JSON (secret) — 아래 OFFICE_DEFAULT 와 병합. 대표자 주민번호(repRrn)는 여기에만.
  *   ALLOWED_ORIGIN       CORS (기본 *)
  */
+
+// 유입 경로 선택지 — 노션 '신규 및 이관 거래처'의 '유입' 칸 선택지와 글자까지 같아야 한다(다르면 노션에 새 선택지가 생긴다).
+// 화면(index.html)의 선택 칸은 /config 로 받은 이 목록으로 채운다. 선택지를 바꿀 때는 노션 → 여기 순서로.
+// 판다세무사 · 당근 · 메타 · 홈페이지는 업무 허브 DB함의 유입처 이름과 같다(업무 허브 [성장]에서 한 줄로 합쳐진다).
+const SOURCES = ["BNI", "소개(거래처)", "소개(지인)", "지인", "외식업중앙회", "강의", "판다세무사", "당근", "메타", "홈페이지", "온라인(스마트 플레이스)", "찾아줘세무사", "유튜브·방송", "블로그", "기존 거래처 추가 사업장", "기타"];
 
 const OFFICE_DEFAULT = {
   name: "편한세무회계",
@@ -105,7 +111,7 @@ function config(env) {
   if (env.ANTHROPIC_API_KEY) ocr = { provider: "anthropic", apiKey: env.ANTHROPIC_API_KEY, model: env.OCR_MODEL || "claude-sonnet-5-5" };
   else if (env.GEMINI_API_KEY) ocr = { provider: "gemini", apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || "gemini-2.5-flash" };
   else throw new Error("OCR API 키가 설정되지 않았습니다");
-  return { ok: true, office, ocr: { ...ocr, prompt: OCR_PROMPT }, mailTo: env.MAIL_TO || "" };
+  return { ok: true, office, ocr: { ...ocr, prompt: OCR_PROMPT }, mailTo: env.MAIL_TO || "", sources: SOURCES };
 }
 
 /* ---------- /ocr-normalize ---------- */
@@ -165,7 +171,7 @@ async function send(p, env) {
         : row("계좌", `${c.bankName || ""}(${c.bankCode || ""}) ${c.accountNumber || ""} / ${c.accountHolder || ""}`) +
           row("월 기장료", fee.toLocaleString() + "원") + row("이체 시작월", c.start) +
           row("종전 세무대리인", c.prevAgent === "Y" ? `${c.prevAgentName || ""} ${c.prevAgentPhone || ""}` : "없음")}
-      ${row("소개자/유입", c.referrer)}${row("특이사항", c.note)}
+      ${row("유입 경로", c.source)}${row("소개자", c.referrer)}${row("특이사항", c.note)}
     </table>
     <p>첨부: ${files.map((f) => esc(f.filename)).join(", ")}</p>
     ${agency ? `<p>노션 '신규 및 이관 거래처'에 종류 = 신고대리로 들어갑니다. 업무 허브 → 수임에서 [신고대리로 넘기기]를 누르면 신고대리 리스트에 올라갑니다.</p>` : `<h3>선물 요청 카톡 (복붙용)</h3>
@@ -236,6 +242,8 @@ async function notionCreate(c, env) {
   };
   // CMS 자동이체는 기장 수임에만
   if (!agency) { props["이체 희망일"] = { select: { name: `${env.DEPOSIT_DATE || "20"}일` } }; props["CMS"] = { checkbox: true }; }
+  // 유입: 목록에 있는 값만 적는다(예전 화면이 보낸 요청에는 없다 — 그때는 비워 둔다).
+  if (SOURCES.includes(c.source)) props["유입"] = { select: { name: c.source } };
   if (c.email && /@/.test(c.email)) props["이메일"] = { email: c.email };
   if (bankOpt) props["은행"] = { select: { name: bankOpt } };
   if (region) props["지역"] = { select: { name: region } };

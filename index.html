@@ -167,7 +167,12 @@
           </div>
         </div>
         </div>
-        <label>소개자 / 유입 경로</label><input name="referrer" placeholder="예: BNI 홍길동 소개, 찾아줘세무사">
+        <div class="row">
+          <div><label>유입 경로 <span style="color:#B3261E;">*</span></label>
+            <select name="source" id="source" required><option value="">어디서 오셨나요? (필수)</option><option>BNI</option><option>소개(거래처)</option><option>소개(지인)</option><option>지인</option><option>외식업중앙회</option><option>강의</option><option>판다세무사</option><option>당근</option><option>메타</option><option>홈페이지</option><option>온라인(스마트 플레이스)</option><option>찾아줘세무사</option><option>유튜브·방송</option><option>블로그</option><option>기존 거래처 추가 사업장</option><option>기타</option></select></div>
+          <div><label>소개자</label><input name="referrer" placeholder="소개해 준 분 · 거래처 이름"></div>
+        </div>
+        <div class="hint">유입 경로는 노션 '유입' 칸에 적혀 업무 허브 [성장]의 유입 경로 표에 잡힙니다. 모르면 '기타'.</div>
         <label>특이사항</label><input name="note" placeholder="메모">
         <button class="primary" id="btnGen" type="submit">서류 7종 생성</button>
         <div class="err" id="err2"></div>
@@ -226,6 +231,13 @@ async function loadConfig() {
   if (CFG) return CFG;
   CFG = await post("/config", {});
   CFG.office.logoUrl = "assets/logo-horizontal.png";
+  // 유입 선택지는 워커(worker.js SOURCES)가 기준 — 받았으면 그 목록으로 다시 채운다(고른 값은 그대로 둔다).
+  if (Array.isArray(CFG.sources) && CFG.sources.length) {
+    const sel = document.getElementById("source"), cur = sel.value;
+    while (sel.options.length > 1) sel.remove(1);
+    CFG.sources.forEach(n => sel.add(new Option(n, n)));
+    sel.value = CFG.sources.includes(cur) ? cur : "";
+  }
   // 배경·도장 이미지 미리 로드 (html2canvas 캡처 전에 준비)
   await Promise.all(["assets/hometax_bg.png", "assets/seal_client.png", "assets/seal_office.png", "assets/logo-horizontal.png", "assets/logo-horizontal-white.png"].map(src => new Promise(res => { const i = new Image(); i.onload = i.onerror = res; i.src = src; })));
   document.getElementById("depositHint").textContent = `이체일은 매월 ${CFG.office.depositDate}일 고정.`;
@@ -371,6 +383,7 @@ document.getElementById("f").addEventListener("submit", async (ev) => {
   for (const k of Object.keys(c)) c[k] = String(c[k]).trim();
   const digits = s => String(s || "").replace(/\D/g, "");
   const agency = c.kind === "agency";
+  if (!c.source) { err.textContent = "유입 경로를 골라 주세요. (모르면 기타)"; return; }
   if (digits(c.rrn).length !== 13) { err.textContent = "주민등록번호 13자리를 확인해 주세요."; return; }
   // 신고대리는 사업자가 없을 수 있다 → 비워 둘 수 있고, 적었으면 10자리여야 한다.
   if (!(agency && !digits(c.bizNo)) && digits(c.bizNo).length !== 10) { err.textContent = "사업자등록번호 10자리를 확인해 주세요."; return; }
