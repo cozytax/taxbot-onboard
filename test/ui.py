@@ -1,4 +1,4 @@
-# 수임등록 화면: 유입 경로(필수) 칸. 워커는 가짜로 답한다(메일 · 노션으로 아무것도 안 나간다).
+# 수임등록 화면: 수임 종류를 골라야 시작 · 유입 경로(필수) 칸. 워커는 가짜로 답한다(메일 · 노션으로 아무것도 안 나간다).
 #   python3 test/ui.py   → 그림은 /tmp/onboard-*.png
 import json, os, threading, http.server, functools
 from playwright.sync_api import sync_playwright
@@ -40,7 +40,16 @@ with sync_playwright() as pw:
     c = b.new_context(viewport={'width': 900, 'height': 1000}); p = c.new_page(); errs = []
     p.on('pageerror', lambda e: errs.append(str(e)))
     p.route('**/taxbot-onboard.cozytax.workers.dev/**', lambda r: worker(r, None))
-    p.goto(BASE); p.click('#skipOcr'); p.wait_for_selector('#s2.on')
+    p.goto(BASE); p.wait_for_selector('#s1.on')
+    # 수임 종류: 기본으로 골라져 있지 않다 → 고르기 전에는 업로드가 잠겨 있다
+    ok(p.locator('input[name="kindPick"]:checked').count() == 0 and 'locked' in (p.get_attribute('#upCard', 'class') or '') and p.is_visible('#kindAsk') and p.is_disabled('#btnOcr'), '수임 종류가 기본으로 골라져 있지 않고 업로드가 잠겨 있다')
+    p.evaluate("document.getElementById('skipOcr').click()"); p.wait_for_timeout(300)
+    ok(p.locator('#s1.on').count() == 1 and '수임 종류' in p.inner_text('#err1'), '고르지 않으면 [직접 입력]도 안 넘어간다', p.inner_text('#err1'))
+    p.screenshot(path='/tmp/onboard-0-pick-kind.png')
+    p.click('input[name="kindPick"][value="book"]', force=True)
+    ok('locked' not in (p.get_attribute('#upCard', 'class') or '') and not p.is_visible('#kindAsk') and p.is_checked('input[name="kindPick"][value="book"]'), '기장을 고르면 업로드가 열린다')
+    p.click('#skipOcr'); p.wait_for_selector('#s2.on')
+    ok(p.inner_text('#kindName') == '기장 수임' and p.is_visible('#bankCard'), '2단계: 기장 수임 · 계좌 칸 있음')
     opts = p.locator('#source option').all_inner_texts()
     ok(len(opts) == 17 and opts[0].startswith('어디서') and '판다세무사' in opts and '기존 거래처 추가 사업장' in opts and p.locator('#source').get_attribute('required') is not None, '유입 경로 칸: 고르기 전 빈 값 + 16개 · 필수', opts)
     ok(p.locator('[name="referrer"]').count() == 1 and '소개자' in p.inner_text('#s2'), '소개자 칸은 따로 남아 있다')
@@ -61,6 +70,7 @@ with sync_playwright() as pw:
     p.on('pageerror', lambda e: errs.append(str(e)))
     p.route('**/taxbot-onboard.cozytax.workers.dev/**', lambda r: worker(r, SOURCES))
     p.goto(BASE); p.click('input[name="kindPick"][value="agency"]', force=True); p.click('#skipOcr'); p.wait_for_selector('#s2.on')
+    ok(p.inner_text('#kindName') == '신고대리 수임' and not p.is_visible('#bankCard'), '신고대리를 고르면 2단계에 계좌 칸이 없다')
     fill(p, agency=True)
     p.select_option('#source', '기타')
     p.click('#btnGen'); p.wait_for_selector('#s3.on', timeout=60000)

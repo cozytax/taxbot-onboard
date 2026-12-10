@@ -53,6 +53,12 @@
   .kind span { display:block; border:1.5px solid var(--line); border-radius:10px; padding:11px 12px; background:#fff; color:var(--ink); font-size:15px; font-weight:600; }
   .kind small { display:block; font-size:12px; font-weight:400; color:var(--sub); margin-top:2px; }
   .kind input:checked + span { border-color:var(--ink); background:#f3f3f3; }
+  .kindask { margin:0 0 8px; font-size:15px; font-weight:700; color:var(--ink); }
+  .kindask b { color:#B3261E; }
+  .kindask span { display:block; font-size:12.5px; font-weight:400; color:var(--sub); margin-top:2px; }
+  .kindask.done { display:none; }
+  .kind.need span { border-color:#B3261E; }
+  #upCard.locked { opacity:.4; pointer-events:none; }
   .kind input:focus-visible + span { outline:2px solid var(--acc); outline-offset:2px; }
   .kindbar { font-size:13px; color:var(--sub); margin:-4px 0 12px; }
   .kindbar b { color:var(--ink); }
@@ -71,11 +77,12 @@
 
   <!-- STEP 1 : 업로드 -->
   <div class="step on" id="s1">
+    <p class="kindask" id="kindAsk">먼저 수임 종류를 골라 주세요 <b>*</b> <span>기장인지 신고대리인지에 따라 받는 사진과 만드는 서류가 달라집니다.</span></p>
     <div class="kind" role="radiogroup" aria-label="수임 종류">
-      <label><input type="radio" name="kindPick" value="book" checked><span>기장 수임<small>서류 7종 · CMS 자동이체</small></span></label>
+      <label><input type="radio" name="kindPick" value="book"><span>기장 수임<small>서류 7종 · CMS 자동이체</small></span></label>
       <label><input type="radio" name="kindPick" value="agency"><span>신고대리 수임<small>홈택스 신청서만 · 기장료 없음</small></span></label>
     </div>
-    <div class="card">
+    <div class="card" id="upCard">
       <h2>1. 서류 사진 업로드</h2>
       <p class="hint">사진은 인식 후 즉시 폐기되며 서버에 저장되지 않음.</p>
       <label style="display:flex;justify-content:space-between;align-items:center;">사업자등록증<span style="font-size:12px;color:var(--sub);font-weight:400;"><input type="checkbox" class="skip" data-k="biz" style="width:auto;vertical-align:-2px;margin-right:4px;">못 받음 (직접 입력)</span></label>
@@ -249,16 +256,23 @@ async function loadConfig() {
  * 신고대리는 기장료 · CMS · 4대보험 위임장 · 기장계약서가 없다 → 홈택스 세무대리정보 이용 신청서만 만든다.
  * 통장사본 · 이체 시작월 · 종전 세무대리인은 묻지 않고, 사업자등록번호는 없어도 된다(사업자 없는 종합소득세).
  * 노션 '신규 및 이관 거래처'에는 종류 = 신고대리로 적히고, 업무 허브 수임 화면에서 [신고대리로 넘기기]가 된다.
+ * 기본으로 골라 두지 않는다: 직원이 둘 중 하나를 눌러야 사진 업로드가 열린다(PICKED).
+ * (기본이 기장이던 때는 신고대리 건을 안 바꾸고 진행하면 기장으로 등록됐다 — 2026-12-10)
  */
-let KIND = "book";
+let KIND = "book", PICKED = false;
 const isAgency = () => KIND === "agency";
-function applyKind(k) {
+function applyKind(k, picked = true) {
   KIND = k === "agency" ? "agency" : "book";
+  PICKED = picked;
+  document.getElementById("upCard").classList.toggle("locked", !PICKED);
+  document.getElementById("kindAsk").classList.toggle("done", PICKED);
+  document.querySelector(".kind").classList.toggle("need", !PICKED);
+  if (PICKED) document.getElementById("err1").textContent = "";
   const a = isAgency(), form = document.getElementById("f"), el = form.elements, show = (id, on) => { document.getElementById(id).style.display = on ? "" : "none"; };
   el.kind.value = KIND;
-  document.querySelectorAll('input[name="kindPick"]').forEach(r => { r.checked = r.value === KIND; });
+  document.querySelectorAll('input[name="kindPick"]').forEach(r => { r.checked = PICKED && r.value === KIND; });
   document.getElementById("kindName").textContent = a ? "신고대리 수임" : "기장 수임";
-  document.getElementById("lead").textContent = a
+  document.getElementById("lead").textContent = !PICKED ? "기장 수임인지 신고대리 수임인지 먼저 고른 뒤, 고객이 보낸 사진을 올리면 자동으로 채워짐." : a
     ? "신고만 맡는 곳. 사진을 올리면 자동으로 채워짐. 확인 후 홈택스 세무대리정보 이용 신청서 생성 → 메일 발송."
     : "고객이 보낸 사진 3장을 올리면 자동으로 채워짐. 확인·보완 후 서류 7종 생성 → 메일 발송.";
   // 통장사본: 신고대리는 받지 않는다(인식에서도 뺀다)
@@ -303,7 +317,7 @@ function refreshOcrBtn() {
   const provided = keys.filter(k => images[k] && !SKIP[k]);
   const allSkipped = keys.every(k => SKIP[k]);
   const btn = document.getElementById("btnOcr");
-  btn.disabled = !(provided.length || allSkipped);
+  btn.disabled = !PICKED || !(provided.length || allSkipped);
   btn.textContent = allSkipped ? "직접 입력으로 진행" : "인식하기";
 }
 function shrink(file, max) {
@@ -335,7 +349,7 @@ document.getElementById("btnOcr").addEventListener("click", async () => {
   } catch (e) { err.textContent = "인식 실패: " + e.message; }
   finally { btn.disabled = false; btn.textContent = "인식하기"; }
 });
-document.getElementById("skipOcr").addEventListener("click", async () => { try { await loadConfig(); } catch (e) { document.getElementById("err1").textContent = e.message; return; } fill({}, ["자동 인식 없이 직접 입력 중."]); go(2); });
+document.getElementById("skipOcr").addEventListener("click", async () => { if (!PICKED) { document.getElementById("err1").textContent = "수임 종류를 먼저 골라 주세요."; return; } try { await loadConfig(); } catch (e) { document.getElementById("err1").textContent = e.message; return; } fill({}, ["자동 인식 없이 직접 입력 중."]); go(2); });
 
 async function runOcr(ocr, imgs, keys) {
   const NAMES = { biz:"사업자등록증", id:"주민등록증(또는 운전면허증)", bank:"통장사본(계좌확인서)" };
@@ -527,7 +541,7 @@ document.getElementById("btnSend").addEventListener("click", async () => {
   } catch (e) { err.textContent = "발송 실패: " + e.message + "\n파일은 위에서 직접 다운로드할 수 있음."; btn.disabled = false; btn.innerHTML = "메일 보내기"; }
 });
 
-applyKind("book");
+applyKind("book", false); // 아직 고르지 않은 상태로 시작
 </script>
 </body>
 </html>
