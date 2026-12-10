@@ -23,7 +23,7 @@ const client = (extra) => ({ bizName: '시험상사', bizNo: '123-45-67890', rep
 const send = async (extra) => { calls = []; const r = await call('/send', { client: client(extra), files: [{ filename: 'a.pdf', content: 'AA==' }] }); return { r, mail: calls.find((c) => c.url.includes('resend')), notion: calls.find((c) => c.url.includes('notion')) }; };
 
 const cfg = await call('/config', {});
-ok(cfg.ok && Array.isArray(cfg.sources) && cfg.sources.length === 16 && cfg.sources.includes('판다세무사') && cfg.sources.includes('소개(거래처)') && cfg.sources.includes('기타'), '/config 가 유입 선택지 16개를 준다', cfg.sources);
+ok(cfg.ok && Array.isArray(cfg.sources) && cfg.sources.length === 19 && cfg.sources.includes('법무사(바른길)') && cfg.sources.includes('소상공인대학') && cfg.sources.includes('판다세무사') && cfg.sources.includes('소개(거래처)') && cfg.sources.includes('기타'), '/config 가 유입 선택지 19개를 준다', cfg.sources);
 
 let s = await send({ source: 'BNI', referrer: '박소개' });
 ok(s.r.ok && s.notion.body.properties['유입'].select.name === 'BNI' && s.notion.body.properties['소개자'].rich_text[0].text.content === '박소개', "노션: 유입 = BNI · 소개자", s.notion && s.notion.body.properties['유입']);

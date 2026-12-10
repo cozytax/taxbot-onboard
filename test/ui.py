@@ -51,7 +51,7 @@ with sync_playwright() as pw:
     p.click('#skipOcr'); p.wait_for_selector('#s2.on')
     ok(p.inner_text('#kindName') == '기장 수임' and p.is_visible('#bankCard'), '2단계: 기장 수임 · 계좌 칸 있음')
     opts = p.locator('#source option').all_inner_texts()
-    ok(len(opts) == 17 and opts[0].startswith('어디서') and '판다세무사' in opts and '기존 거래처 추가 사업장' in opts and p.locator('#source').get_attribute('required') is not None, '유입 경로 칸: 고르기 전 빈 값 + 16개 · 필수', opts)
+    ok(len(opts) == 20 and '법무사(진솔)' in opts and opts[0].startswith('어디서') and '판다세무사' in opts and '기존 거래처 추가 사업장' in opts and p.locator('#source').get_attribute('required') is not None, '유입 경로 칸: 고르기 전 빈 값 + 19개 · 필수', opts)
     ok(p.locator('[name="referrer"]').count() == 1 and '소개자' in p.inner_text('#s2'), '소개자 칸은 따로 남아 있다')
     fill(p)
     p.click('#btnGen'); p.wait_for_timeout(400)
