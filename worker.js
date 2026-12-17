@@ -34,7 +34,7 @@ const OFFICE_DEFAULT = {
   repBirth: "1993-05-10",
   repRrn: "",                       // OFFICE_JSON secret 으로만 공급
   bizNo: "115-23-01799",
-  address: "서울특별시 서초구 강남대로 535, 14층 (반포동, 프린스빌딩)",
+  address: "(06044)서울특별시 강남구 학동로3길 8, 2층",
   phone: "02-6268-2000",
   mobile: "010-5825-0510",
   taxAgentNo: "Z-2676-4",
