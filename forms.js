@@ -288,8 +288,9 @@ window.FORMS = (() => {
     const { o, c, t } = d;
     const corp = c.bizType === "02";
     const box = (on) => `<span class="chk${on ? " on" : ""}"></span>`;
-    const feeRows = [["3억 미만","100,000","150,000"],["3억 ~ 5억 미만","120,000","180,000"],["5억 ~ 10억 미만","150,000","200,000"],["10억 ~ 15억 미만","200,000","250,000"],["15억 ~ 20억 미만","250,000","300,000"],["20억 ~30억 미만","330,000","400,000"],["30억 ~ 50억 미만","450,000","500,000"],["50억 ~ 100억 미만","650,000","750,000"]];
-    const adjRows = [["1억 미만","300,000원","500,000원"],["1억 ~ 3억 미만","300,000원 + 1억원 초과금액 × 0.20%","500,000원 + 1억원 초과금액 × 0.25%"],["3억 ~ 5억 미만","700,000원 + 3억원 초과금액 × 0.15%","1,000,000원 + 3억원 초과금액 × 0.25%"],["5억 ~ 10억 미만","1,000,000원 + 5억원 초과금액 × 0.12%","1,500,000원 + 5억원 초과금액 × 0.20%"],["10억 ~ 20억 미만","1,600,000원 + 10억원 초과금액 × 0.10%","2,500,000원 + 10억원 초과금액 × 0.15%"],["20억 ~30억 미만","2,600,000원 + 20억원 초과금액 × 0.08%","4,000,000원 + 20억원 초과금액 × 0.13%"],["30억 ~ 50억 미만","3,400,000원 + 30억원 초과금액 × 0.06%","5,300,000원 + 30억원 초과금액 × 0.08%"],["50억 이상","별도 합의","별도 합의"]];
+    // 2026-12 기장보수표: 개인 기장료는 매출 구간과 무관하게 한 칸(10만 원 · 직원 없으면 8만 원 · 성실사업자 20만 원)
+    const feeRows = [["3억 미만","150,000"],["3억 ~ 5억 미만","180,000"],["5억 ~ 10억 미만","200,000"],["10억 ~ 15억 미만","250,000"],["15억 ~ 20억 미만","300,000"],["20억 ~ 30억 미만","400,000"],["30억 ~ 50억 미만","500,000"],["50억 ~ 100억 미만","750,000"]];
+    const adjRows = [["1억 미만","300,000원","500,000원"],["1억 ~ 3억 미만","300,000원 + 1억원 초과금액 × 0.20%","500,000원 + 1억원 초과금액 × 0.25%"],["3억 ~ 5억 미만","700,000원 + 3억원 초과금액 × 0.15%","1,000,000원 + 3억원 초과금액 × 0.25%"],["5억 ~ 10억 미만","1,000,000원 + 5억원 초과금액 × 0.12%","1,500,000원 + 5억원 초과금액 × 0.20%"],["10억 ~ 20억 미만","1,600,000원 + 10억원 초과금액 × 0.10%","2,500,000원 + 10억원 초과금액 × 0.15%"],["20억 ~ 30억 미만","2,600,000원 + 20억원 초과금액 × 0.08%","4,000,000원 + 20억원 초과금액 × 0.13%"],["30억 ~ 50억 미만","3,400,000원 + 30억원 초과금액 × 0.06%","5,300,000원 + 30억원 초과금액 × 0.08%"],];
     const H = `.page.ct { font-size:12px; line-height:1.7; padding:60px 64px; } .page.ct h3 { font-size:14px; margin:18px 0 6px; } .page.ct th { background:#0c477e; color:#fff; font-weight:500; } .page.ct td.l { background:#f1f1f1; text-align:center; }`;
     const p1 = `
 <div class="page ct" style="position:relative;background:#0c477e;color:#fff;padding:64px 72px;">
@@ -346,18 +347,20 @@ window.FORMS = (() => {
 <div class="page ct">
   <style>${H}</style>
   <h3 style="margin-top:0;">제3조 【보수】</h3>
-  <div>① 본 계약에 의한 기장대리 보수는 <b>${c.start.slice(0, 4)}</b>년 <b>${c.start.slice(4, 6)}</b>월부터 매월 <b>${esc(o.depositDate)}</b>일에 월정액 금 <b>${Number(digits(c.amount)).toLocaleString()}원</b> 정 (VAT포함)으로 한다.<br>② 본 계약에 의한 신고 시 결산서 및 세무조정계산서 작성 수수료(조정료)는 전항의 보수와는 별도로 한다.</div>
-  <table style="font-size:11.5px;margin-top:12px;">
+  <div>① 본 계약에 의한 매월 기장대리 보수는 <b>${c.start.slice(0, 4)}</b>년 <b>${c.start.slice(4, 6)}</b>월부터 매월 <b>${esc(o.depositDate)}</b>일에 월정액 금 <b>${Number(digits(c.amount)).toLocaleString()}원</b> 정 (VAT포함)으로 한다.<br>② 본 계약에 의한 신고 시 결산서 및 세무조정계산서 작성 수수료(조정료)는 전항의 보수와는 별도로 한다.<br>③ 보수는 “乙”이 지정하는 CMS계약에 의거하여 출금하기로 한다.</div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;margin:16px 0 6px;"><span>[월 1회 : 일반 및 법인 사업자 기장 보수표]</span><span class="small">(단위 : 원, VAT별도)</span></div>
+  <table style="font-size:11.5px;">
     <tr><th style="width:30%">과세기간 매출</th><th>개인 기장료</th><th>법인 기장료</th></tr>
-    ${feeRows.map((r) => `<tr><td class="l">${r[0]}</td><td class="c">${r[1]}</td><td class="c">${r[2]}</td></tr>`).join("")}
-    <tr><td class="l">100억 이상</td><td colspan="2" class="c">별도 안내</td></tr>
+    ${feeRows.map((r, i) => `<tr><td class="l">${r[0]}</td>${i === 0 ? `<td class="c" rowspan="${feeRows.length}" style="line-height:1.9;"><b style="font-size:13px;">100,000</b><br>직원이 없는 경우 80,000<br>성실사업자 200,000</td>` : ""}<td class="c">${r[1]}</td></tr>`).join("")}
+    <tr><td class="l">100억 이상</td><td colspan="2" class="c">별도 협의</td></tr>
   </table>
-  <div style="margin:16px 0 6px;">[연 1회 : 일반 및 법인 사업자 조정 보수표]</div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;margin:16px 0 6px;"><span>[연 1회 : 일반 및 법인 사업자 조정 보수표]</span><span class="small">(단위 : 원, VAT별도)</span></div>
   <table style="font-size:11px;">
     <tr><th style="width:22%">과세기간 매출</th><th>개인 조정료</th><th>법인 조정료</th></tr>
     ${adjRows.map((r) => `<tr><td class="l">${r[0]}</td><td class="c">${r[1]}</td><td class="c">${r[2]}</td></tr>`).join("")}
+    <tr><td class="l">50억 이상</td><td colspan="2" class="c">별도 협의</td></tr>
   </table>
-  <div class="small" style="margin-top:8px;">* 전문직사업자, 외부회계감사대상법인의 경우 30% 범위 내에서 가산<br>* 업무량 및 난이도, 세액공제와 감면에 따라 30% 범위 내에서 가산</div>
+  <div class="small" style="margin-top:8px;">* 전문직사업자, 외부회계감사대상법인의 경우 30% 범위 내에서 가산<br>* 업무량 및 난이도, 세액공제와 감면에 따라 30% 범위 내에서 가산<br>* 성실사업자는 성실확인서 제출 의무로 인해 300만원의 별도 비용 발생</div>
 </div>`;
     const p4 = `
 <div class="page ct" style="position:relative;">
