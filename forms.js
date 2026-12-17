@@ -308,7 +308,7 @@ window.FORMS = (() => {
   <div style="position:absolute;left:72px;right:72px;bottom:64px;border-top:1px solid rgba(255,255,255,.35);padding-top:16px;font-size:11px;line-height:1.9;color:#bcd0e6;">
     편한세무회계 &nbsp;|&nbsp; 세무사 편성웅<br>
     ${esc(o.address)}<br>
-    T 02-6268-2000 &nbsp;&nbsp; F 02-591-0720 &nbsp;&nbsp; E cozytax@naver.com &nbsp;&nbsp; 카카오톡 편한세무회계
+    T 02-6268-2000 &nbsp;&nbsp; F 02-515-2676 &nbsp;&nbsp; E cozytax@naver.com &nbsp;&nbsp; 카카오톡 편한세무회계
   </div>
 </div>`;
     const p2 = `
